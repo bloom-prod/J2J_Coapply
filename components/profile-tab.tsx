@@ -1,6 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { Icon } from "@/components/ui/icon";
+import { useEffect, useState } from "react";
+import { cn } from "@/lib/utils";
+import { COACH_TONE_LABELS, COACH_TONES, DEFAULT_COACH_TONE, type CoachTone } from "@/lib/coach-tone";
 import { getCurrentUser } from "@/lib/client-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,6 +38,24 @@ export function ProfileTab({
   const [websiteUrl, setWebsiteUrl] = useState(profile?.websiteUrl || "");
   const [leetcodeRepoUrl, setLeetcodeRepoUrl] = useState(profile?.leetcodeRepoUrl || "");
   const [busy, setBusy] = useState(false);
+  const [tone, setTone] = useState<CoachTone>(profile?.coachTone ?? DEFAULT_COACH_TONE);
+  const [toneSaving, setToneSaving] = useState(false);
+  useEffect(() => {
+    if (profile?.coachTone) setTone(profile.coachTone);
+  }, [profile?.coachTone]);
+
+  async function saveTone(next: CoachTone) {
+    const prev = tone;
+    setTone(next);
+    setToneSaving(true);
+    try {
+      await updateProfile({ coachTone: next });
+    } catch {
+      setTone(prev);
+    } finally {
+      setToneSaving(false);
+    }
+  }
 
   async function handleSave() {
     setBusy(true);
@@ -53,10 +74,10 @@ export function ProfileTab({
   }
 
   const fields = [
-    { label: "GitHub", value: profile?.githubUrl, icon: "ti ti-brand-github" },
-    { label: "LinkedIn", value: profile?.linkedinUrl, icon: "ti ti-brand-linkedin" },
-    { label: "Website", value: profile?.websiteUrl, icon: "ti ti-world" },
-    { label: "LeetCode Repo", value: profile?.leetcodeRepoUrl, icon: "ti ti-code" },
+    { label: "GitHub", value: profile?.githubUrl, icon: "github" as const },
+    { label: "LinkedIn", value: profile?.linkedinUrl, icon: "linkedin" as const },
+    { label: "Website", value: profile?.websiteUrl, icon: "globe" as const },
+    { label: "LeetCode Repo", value: profile?.leetcodeRepoUrl, icon: "code" as const },
   ];
 
   return (
@@ -64,7 +85,7 @@ export function ProfileTab({
       <div className="sec-header">
         <span className="sec-title">👤 Your Profile</span>
         <Button variant="outline" size="sm" className="rounded-full" onClick={() => setEditing(!editing)}>
-          {editing ? <><i className="ti ti-x" /> Cancel</> : <><i className="ti ti-pencil" /> Edit</>}
+          {editing ? <><Icon name="x" /> Cancel</> : <><Icon name="pencil" /> Edit</>}
         </Button>
       </div>
 
@@ -77,6 +98,28 @@ export function ProfileTab({
           </div>
         </div>
       </div>
+
+      <fieldset className="feed-card tone-picker">
+        <legend className="it">Coach tone</legend>
+        <p className="tone-hint">How your daily message on the community wall talks to you. Only you can change this.</p>
+        <div className="tone-options">
+          {COACH_TONES.map((t) => (
+            <label key={t} className={cn("tone-option", tone === t && "is-active")}>
+              <input
+                type="radio"
+                name="coach-tone"
+                value={t}
+                checked={tone === t}
+                disabled={toneSaving}
+                onChange={() => void saveTone(t)}
+                className="sr-only"
+              />
+              <span className="tone-label">{COACH_TONE_LABELS[t].label}</span>
+              <span className="tone-desc">{COACH_TONE_LABELS[t].description}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
 
       {editing ? (
         <div className="feed-card">
@@ -113,7 +156,7 @@ export function ProfileTab({
           <div className="it" style={{ marginBottom: 14 }}>Social Links</div>
           {fields.map((f) => (
             <div key={f.label} className="flex items-center gap-3 py-2 border-b border-[var(--sage-50)] last:border-0">
-              <i className={f.icon} style={{ fontSize: 18, color: "var(--text-light)", width: 20, textAlign: "center" }} />
+              <Icon name={f.icon} style={{ fontSize: 18, color: "var(--text-light)", width: 20 }} />
               <div className="flex-1">
                 <div className="text-xs font-semibold text-[var(--text-mid)] uppercase tracking-wider">{f.label}</div>
                 <ExternalLink href={f.value || ""}>{f.value || "Not set"}</ExternalLink>

@@ -27,3 +27,7 @@ public/uploads/
 
 .agents/
 .claude/
+
+# database dumps hold user data and password hashes: never commit them
+*.dump
+prod.sql

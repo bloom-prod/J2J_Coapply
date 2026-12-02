@@ -3,6 +3,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -28,6 +29,9 @@ export const applicationStatus = pgEnum("application_status", [
   "GHOSTED",
   "WITHDRAWN",
 ]);
+
+/** How the daily accountability message talks to a member (their own choice). */
+export const coachTone = pgEnum("coach_tone", ["SUPPORTIVE", "PLAYFUL", "ROAST"]);
 
 export const applicationPriority = pgEnum("application_priority", [
   "HIGH",
@@ -83,6 +87,9 @@ export const users = pgTable("users", {
   githubUrl: text("github_url"),
   isAdmin: boolean("is_admin").notNull().default(false),
   approved: boolean("approved").notNull().default(false),
+  coachTone: coachTone("coach_tone").notNull().default("SUPPORTIVE"),
+  /** Opt-in daily digest email (follow-ups due, quiet applications, hot roles). */
+  digestEmail: boolean("digest_email").notNull().default(false),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
 });
 
@@ -173,11 +180,16 @@ export const applications = pgTable(
     role: text("role").notNull(),
     roleCategory: roleCategory("role_category"),
     salary: text("salary"),
+    /** Job description pasted at apply time (owner-only; not sent to the community feed). */
+    description: text("description"),
     starred: boolean("starred").notNull().default(false),
     status: applicationStatus("status").default("APPLIED"),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
     followUp: date("follow_up"),
     url: text("url"),
+    /** Surface that created / last edited the row ("ui", "mcp · Claude Desktop", ...). */
+    createdVia: text("created_via"),
+    lastEditedVia: text("last_edited_via"),
   },
   (t) => [
     index("applications_applicant").on(t.applicantId),
@@ -231,6 +243,8 @@ export const applicationUserStatus = pgTable(
       .references(() => users.id),
     status: applicationStatus("status").notNull(),
     changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Surface that made the change: "ui", or "mcp · <token name>" for agents. */
+    changedVia: text("changed_via"),
   },
   (t) => [
     index("aus_application").on(t.applicationId),
@@ -318,6 +332,8 @@ export const dailyRoasts = pgTable(
       .references(() => users.id),
     roastText: text("roast_text"),
     appsCount: integer("apps_count"),
+    /** Tone the cached text was written in; a mismatch with the member's current tone triggers regeneration. */
+    tone: coachTone("tone"),
     generatedAt: timestamp("generated_at", { withTimezone: true }).defaultNow(),
     communityId: uuid("community_id"),
   },
@@ -390,3 +406,105 @@ export const userNotes = pgTable("user_notes", {
   content: text("content").notNull().default(""),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+// Companies a user has hidden from Discover. Personal (not community-scoped)
+// and keyed by the normalised company name from lib/company-match.ts
+// (`companyKey`), so a dismissal follows the user across devices.
+export const discoverDismissals = pgTable(
+  "discover_dismissals",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    companyKey: text("company_key").notNull(),
+    dismissedAt: timestamp("dismissed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.companyKey] }), index("dd_user").on(t.userId)]
+);
+
+// ── Agent access (Phase 2) ────────────────────────────────────────────────
+// Personal access tokens for MCP clients / REST v1. Only a SHA-256 hash of the
+// token is stored; the plaintext is shown once at creation. Each token is
+// pinned to one community and a set of scopes (lib/agent-tokens.ts).
+export const agentTokens = pgTable(
+  "agent_tokens",
+  {
+    tokenId: uuid("token_id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    communityId: uuid("community_id").notNull(),
+    name: text("name").notNull(),
+    /** First characters of the token, safe to display ("j2j_pat_AbC1…"). */
+    prefix: text("prefix").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    scopes: text("scopes").array().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    /** Set when the token was issued through OAuth (Claude.ai / ChatGPT connectors). */
+    oauthClientId: text("oauth_client_id"),
+  },
+  (t) => [index("agent_tokens_user").on(t.userId)]
+);
+
+// OAuth 2.1 public clients registered dynamically (RFC 7591) by MCP connectors.
+export const oauthClients = pgTable("oauth_clients", {
+  clientId: text("client_id").primaryKey(),
+  name: text("name").notNull(),
+  redirectUris: text("redirect_uris").array().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Single-use authorization codes (PKCE S256), valid for 10 minutes.
+export const oauthCodes = pgTable("oauth_codes", {
+  codeHash: text("code_hash").primaryKey(),
+  clientId: text("client_id")
+    .notNull()
+    .references(() => oauthClients.clientId, { onDelete: "cascade" }),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  communityId: uuid("community_id").notNull(),
+  redirectUri: text("redirect_uri").notNull(),
+  codeChallenge: text("code_challenge").notNull(),
+  scopes: text("scopes").array().notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+});
+
+// Rotating refresh tokens; each maps to the agent token it last issued.
+export const oauthRefreshTokens = pgTable(
+  "oauth_refresh_tokens",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    clientId: text("client_id")
+      .notNull()
+      .references(() => oauthClients.clientId, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    agentTokenId: uuid("agent_token_id")
+      .notNull()
+      .references(() => agentTokens.tokenId, { onDelete: "cascade" }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (t) => [index("oauth_refresh_agent").on(t.agentTokenId)]
+);
+
+// Replay protection for agent writes: the first response for (user, key) is
+// stored and returned verbatim on retries.
+export const agentIdempotency = pgTable(
+  "agent_idempotency",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    tool: text("tool").notNull(),
+    response: jsonb("response").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.key] })]
+);

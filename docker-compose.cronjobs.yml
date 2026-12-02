@@ -6,6 +6,7 @@
 # These run once per invocation — schedule them with the host's crontab, e.g.:
 #   0  *  * * *  docker compose -f /storage/pxndey/srv/jobless/docker-compose.cronjobs.yml run --rm sync-leetcode
 #   0  6  * * *  docker compose -f /storage/pxndey/srv/jobless/docker-compose.cronjobs.yml run --rm daily-email
+#   0  8  * * *  docker compose -f /storage/pxndey/srv/jobless/docker-compose.cronjobs.yml run --rm digest
 #
 # Build the shared image once:  docker compose -f docker-compose.cronjobs.yml build
 services:
@@ -31,6 +32,19 @@ services:
     command: ["node", "cron/daily-email/daily-email.js"]
     env_file:
       - cron/daily-email/.env
+    restart: "no"
+    networks:
+      - jobless
+
+  digest:
+    image: jobless-cron:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: jobless-cron-digest
+    command: ["node", "cron/digest/digest.js"]
+    env_file:
+      - cron/digest/.env
     restart: "no"
     networks:
       - jobless

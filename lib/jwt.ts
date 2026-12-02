@@ -48,6 +48,31 @@ export async function verifyToken(token: string): Promise<JwtPayload> {
   };
 }
 
+// ── Live-stream tickets ──────────────────────────────────────────────────
+// EventSource can't send an Authorization header, so /api/live takes its
+// credential in the URL. Instead of the 30-day session JWT (which would land
+// in proxy/access logs), clients trade it for a ticket that only works for the
+// SSE endpoint and only for 60 seconds. It is checked once, at connect time.
+const SSE_AUD = "bloom-tracker:sse";
+export const SSE_TICKET_TTL_SECONDS = 60;
+
+export async function signSseTicket(userId: string): Promise<string> {
+  return new SignJWT({})
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(userId)
+    .setIssuer(ISS)
+    .setAudience(SSE_AUD)
+    .setIssuedAt()
+    .setExpirationTime(`${SSE_TICKET_TTL_SECONDS}s`)
+    .sign(getSecret());
+}
+
+export async function verifySseTicket(ticket: string): Promise<{ sub: string }> {
+  const { payload } = await jwtVerify(ticket, getSecret(), { issuer: ISS, audience: SSE_AUD });
+  if (!payload.sub) throw new Error("Ticket missing subject");
+  return { sub: payload.sub };
+}
+
 // ── bcrypt password helpers ──────────────────────────────────────────────
 export function hashPassword(plain: string): Promise<string> {
   return bcrypt.hash(plain, 10);

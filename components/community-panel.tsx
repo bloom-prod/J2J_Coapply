@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/ui/icon";
 import { useEffect, useState } from "react";
 import { authHeaders, getActiveCommunityId, setActiveCommunityId } from "@/lib/client-auth";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -172,8 +173,7 @@ export function CommunityPanel() {
               minWidth: 0,
             }}
           >
-            <i
-              className={collapsed ? "ti ti-chevron-right" : "ti ti-chevron-down"}
+            <Icon name={collapsed ? "chevron-right" : "chevron-down"}
               style={{ fontSize: 16, color: "var(--text-mid)", flexShrink: 0 }}
             />
             <span className="it" style={{ margin: 0 }}>

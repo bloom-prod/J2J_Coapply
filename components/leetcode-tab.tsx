@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/ui/icon";
 import { useEffect, useMemo, useState } from "react";
 import {
   Bar,
@@ -184,12 +185,12 @@ export function LeetCodeTab({ userColors }: { userColors: Map<string, string> })
         <span className="sec-title">💻 LeetCode Progress</span>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <Button variant="outline" size="sm" className="rounded-full" onClick={handleRefresh} disabled={syncing}>
-            <i className="ti ti-refresh" /> {syncing ? "Syncing community…" : "Refresh All"}
+            <Icon name="refresh" /> {syncing ? "Syncing community…" : "Refresh All"}
           </Button>
         </div>
       </div>
       <div className="privacy-note">
-        <i className="ti ti-info-circle" /> Community sync: Refreshes all members' LeetCode repos. Press Refresh to sync everyone's progress.
+        <Icon name="info" /> Community sync: Refreshes all members' LeetCode repos. Press Refresh to sync everyone's progress.
       </div>
 
       {stats && (
@@ -203,8 +204,8 @@ export function LeetCodeTab({ userColors }: { userColors: Map<string, string> })
           <div className="comm-grid" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             <div className="charts-row-3">
               <div className="chart-card">
-                <div className="it">Solved by user</div>
-                <div className="chart-wrap">
+                <h3 className="it">Solved by user</h3>
+                <div className="chart-wrap" role="img" aria-label={"Solved by user chart"}>
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie data={userData} dataKey="value" nameKey="name" innerRadius="55%" outerRadius="80%" paddingAngle={1}>
@@ -229,8 +230,8 @@ export function LeetCodeTab({ userColors }: { userColors: Map<string, string> })
               </div>
 
               <div className="chart-card">
-                <div className="it">Difficulty</div>
-                <div className="chart-wrap">
+                <h3 className="it">Difficulty</h3>
+                <div className="chart-wrap" role="img" aria-label={"Difficulty chart"}>
                   {difficultyData.length === 0 ? (
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: "var(--text-light)", fontSize: 13 }}>
                       No difficulty data<br/>Sync your LeetCode repo
@@ -261,8 +262,8 @@ export function LeetCodeTab({ userColors }: { userColors: Map<string, string> })
               </div>
 
               <div className="chart-card">
-                <div className="it">Languages</div>
-                <div className="chart-wrap">
+                <h3 className="it">Languages</h3>
+                <div className="chart-wrap" role="img" aria-label={"Languages chart"}>
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart layout="vertical" data={langData} margin={{ left: 8, right: 12, top: 4, bottom: 4 }}>
                       <CartesianGrid horizontal={false} stroke={dark ? "#2E2B3C" : "#F0F5F0"} />
@@ -277,8 +278,8 @@ export function LeetCodeTab({ userColors }: { userColors: Map<string, string> })
             </div>
 
             <div className="chart-card">
-              <div className="it">Weekly submission volume</div>
-              <div className="chart-wrap">
+              <h3 className="it">Weekly submission volume</h3>
+              <div className="chart-wrap" role="img" aria-label={"Weekly submission volume chart"}>
                 {weeklyData.length === 0 ? (
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: "var(--text-light)", fontSize: 13 }}>
                     No data for this timeframe — try selecting a wider range or syncing

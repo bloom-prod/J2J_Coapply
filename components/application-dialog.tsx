@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/ui/icon";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -21,6 +22,7 @@ import {
 import { STATUSES, PRIORITIES, type Job } from "@/lib/types";
 import { todayISO, ROLE_CATEGORIES, classifyRole } from "@/lib/job-utils";
 import { safeHttpUrl } from "@/lib/safe-url";
+import { authHeaders } from "@/lib/client-auth";
 import { StatusHistoryDialog } from "./status-history-dialog";
 
 type Form = Record<string, string>;
@@ -34,6 +36,7 @@ const EMPTY: Form = {
   location: "",
   date: "",
   salary: "",
+  description: "",
   url: "",
   recruiter: "",
   followup: "",
@@ -57,9 +60,12 @@ export function ApplicationDialog({
 }) {
   const [form, setForm] = useState<Form>(EMPTY);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [link, setLink] = useState("");
+  const [filling, setFilling] = useState(false);
 
   useEffect(() => {
     if (!open) return;
+    setLink("");
     if (job) {
       setForm({
         company: job.company,
@@ -74,6 +80,9 @@ export function ApplicationDialog({
         recruiter: job.recruiter,
         followup: job.followup,
         notes: job.notes,
+        description: job.description || "",
+        // Overrides on an existing job, e.g. Discover's Apply flips "Want to Apply" → "Applied".
+        ...(prefill ?? {}),
       });
     } else if (prefill) {
       setForm({
@@ -91,7 +100,43 @@ export function ApplicationDialog({
     }
   }, [open, job, prefill]);
 
+  // Opened from an Apply action: the status was preset to Applied and differs from what's stored.
+  const applying = prefill?.status === "Applied" && (!job || job.status !== "Applied");
+
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
+
+  /** Paste a job link → fill the empty fields from the posting (never overwrites what you typed). */
+  async function fillFromLink(raw: string) {
+    const url = raw.trim();
+    if (!/^https?:\/\//i.test(url)) {
+      toast.error("Paste the full job link, starting with https://");
+      return;
+    }
+    setFilling(true);
+    try {
+      const r = await fetch("/api/prefill", { method: "POST", headers: { ...authHeaders(), "Content-Type": "application/json" }, body: JSON.stringify({ url }) });
+      const d = await r.json();
+      if (!d.ok) throw new Error(d.error);
+      const j = d.job as Record<string, string>;
+      setForm((f) => {
+        const next: Form = { ...f, url: f.url || url };
+        for (const k of ["company", "role", "location", "salary", "description"] as const) {
+          if (j[k] && !String(f[k] ?? "").trim()) {
+            next[k] = j[k];
+          }
+        }
+        if (j.role && !f.roleCategory) next.roleCategory = classifyRole(j.role);
+        return next;
+      });
+      if (j.role || j.company) toast.success(j.role ? `Filled from the posting: ${j.role}` : `Filled what we could for ${j.company}`);
+      else toast("Couldn’t find job details on that page — fill in the rest below.");
+    } catch (e) {
+      setForm((f) => ({ ...f, url: f.url || url }));
+      toast.error(e instanceof Error ? e.message : "Couldn't read that link. Fill the form by hand.");
+    } finally {
+      setFilling(false);
+    }
+  }
 
   const setRole = (v: string) =>
     setForm((f) => ({ ...f, role: v, roleCategory: f.roleCategory || classifyRole(v) }));
@@ -116,9 +161,44 @@ export function ApplicationDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle style={{ color: "var(--pink-600)" }}>
-            {job ? `${job.company} — ${job.role}` : "New application"}
+            {applying ? `Applied to ${form.company || "this role"}?` : job ? `${job.company} — ${job.role}` : "New application"}
           </DialogTitle>
         </DialogHeader>
+
+        {!job && (
+          <div className="prefill-bar">
+            <label className="flabel" htmlFor="app-link">
+              Have the job link?
+            </label>
+            <div className="prefill-row">
+              <Input
+                id="app-link"
+                type="url"
+                inputMode="url"
+                value={link}
+                onChange={(e) => setLink(e.target.value)}
+                onPaste={(e) => {
+                  const text = e.clipboardData.getData("text");
+                  if (/^https?:\/\//i.test(text.trim())) {
+                    e.preventDefault();
+                    setLink(text.trim());
+                    void fillFromLink(text);
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void fillFromLink(link);
+                  }
+                }}
+                placeholder="Paste a Greenhouse, Lever or careers-page link"
+              />
+              <Button type="button" variant="outline" onClick={() => fillFromLink(link)} disabled={filling || !link.trim()}>
+                <Icon name={filling ? "loader" : "wand"} className={filling ? "animate-spin" : undefined} /> {filling ? "Reading…" : "Fill"}
+              </Button>
+            </div>
+          </div>
+        )}
 
         <div className="frow">
           <div className="fg">
@@ -209,6 +289,21 @@ export function ApplicationDialog({
 
         <div className="frow one">
           <div className="fg">
+            <label className="flabel" htmlFor="app-description">
+              Job description
+            </label>
+            <Textarea
+              id="app-description"
+              rows={4}
+              value={form.description}
+              onChange={(e) => set("description", e.target.value)}
+              placeholder="Paste the posting's description so you have it for interview prep"
+            />
+          </div>
+        </div>
+
+        <div className="frow one">
+          <div className="fg">
             <label className="flabel">Notes</label>
             <Textarea value={form.notes} onChange={(e) => set("notes", e.target.value)} placeholder="Interview notes, referral info, next steps..." />
           </div>
@@ -226,7 +321,7 @@ export function ApplicationDialog({
                 }
               }}
             >
-              <i className="ti ti-trash" /> Delete
+              <Icon name="trash" /> Delete
             </Button>
           )}
           {form.url && (
@@ -234,7 +329,7 @@ export function ApplicationDialog({
               variant="outline"
               onClick={() => window.open(safeHttpUrl(form.url), "_blank", "noopener,noreferrer")}
             >
-              <i className="ti ti-external-link" /> Open link
+              <Icon name="external-link" /> Open link
             </Button>
           )}
           <Button variant="outline" className="ml-auto" onClick={() => onOpenChange(false)}>
@@ -245,7 +340,9 @@ export function ApplicationDialog({
               Update past status
             </Button>
           )}
-          <Button onClick={save}>Save application</Button>
+          <Button onClick={save}>
+            {applying ? "Mark as applied" : job ? "Save changes" : "Add application"}
+          </Button>
         </div>
 
         <StatusHistoryDialog

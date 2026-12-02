@@ -1,8 +1,9 @@
 "use client";
 
+import { Icon } from "@/components/ui/icon";
 import { useEffect, useState, useCallback } from "react";
 import { getToken, getCurrentUser } from "@/lib/client-auth";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { ShameEntry } from "@/app/api/shame/route";
 
 const SHAME_SEEN_KEY = "bloom_shame_seen_date";
@@ -105,7 +106,7 @@ function RoastCard({ entry, isMe }: { entry: ShameEntry; isMe: boolean }) {
           <span style={{ fontWeight: 600, fontSize: 13 }}>{entry.name}</span>
           {isMe && (
             <span style={{
-              fontSize: 9, background: "var(--accent)", color: "#fff",
+              fontSize: 9, background: "var(--brand-solid)", color: "var(--on-brand)",
               padding: "1px 5px", borderRadius: 3, textTransform: "uppercase",
               fontWeight: 700, letterSpacing: 0.5,
             }}>you</span>
@@ -186,9 +187,12 @@ function ShameContent({ entries, totalAppsToday, date, loading, error, onRefresh
           </div>
         </div>
         <button
+          type="button"
+          aria-label="Regenerate today's messages"
+          title="Regenerate today's messages"
           onClick={() => {
             if (window.confirm(
-              `Regenerate all roasts?\n\nThis will use 1 LLM API request to generate fresh roasts for ${entries.length} people.`
+              `Regenerate today's messages?\n\nThis writes a fresh message for each of the ${entries.length} people, in each person's own coach tone.`
             )) {
               onRefresh();
             }
@@ -200,7 +204,7 @@ function ShameContent({ entries, totalAppsToday, date, loading, error, onRefresh
             color: "var(--text-mid)", opacity: loading ? 0.5 : 1,
           }}
         >
-          <i className="ti ti-refresh" style={{ fontSize: 12 }} />
+          <Icon name="refresh" style={{ fontSize: 12 }} />
         </button>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -305,8 +309,7 @@ export function ShameWall() {
           gap: 8,
         }}
       >
-        <i
-          className={collapsed ? "ti ti-chevron-right" : "ti ti-chevron-down"}
+        <Icon name={collapsed ? "chevron-right" : "chevron-down"}
           style={{ fontSize: 16, color: "var(--text-mid)", flexShrink: 0 }}
         />
         <span className="it" style={{ margin: 0, flex: 1 }}>
@@ -382,12 +385,12 @@ export function ShamePopup() {
         style={{ maxWidth: 700, maxHeight: "90vh", overflowY: "auto", padding: 0, borderRadius: 12 }}
       >
         <div style={{ padding: "20px 22px 8px" }}>
-          <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 2 }}>
+          <DialogTitle style={{ fontSize: 16, fontWeight: 700, marginBottom: 2 }}>
             Daily Shame Wall
-          </div>
-          <div style={{ fontSize: 12, color: "var(--text-mid)", marginBottom: 14 }}>
+          </DialogTitle>
+          <DialogDescription style={{ fontSize: 12, color: "var(--text-mid)", marginBottom: 14 }}>
             Here&apos;s how everyone did today. No hiding.
-          </div>
+          </DialogDescription>
         </div>
         <div style={{ padding: "0 22px 20px" }}>
           <ShameContent {...data} onRefresh={data.fetchRoasts} />

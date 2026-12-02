@@ -13,7 +13,13 @@ function getDb(): DB {
   if (!url) {
     throw new Error("Missing DATABASE_URL — set it to your Postgres connection string.");
   }
-  real = drizzle(postgres(url, { max: 10 }), { schema });
+  // Reuse one connection pool across dev hot reloads: every edit to a module
+  // this file imports (e.g. schema.ts) re-runs it, and a fresh 10-connection
+  // pool per reload quickly exhausts Postgres' max_connections.
+  const g = globalThis as unknown as { __bloomSql?: ReturnType<typeof postgres> };
+  const sql = g.__bloomSql ?? postgres(url, { max: 10 });
+  if (process.env.NODE_ENV !== "production") g.__bloomSql = sql;
+  real = drizzle(sql, { schema });
   return real;
 }
 

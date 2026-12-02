@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { verifyToken } from "./jwt";
 import { logger } from "./logger";
+import { HttpError } from "./http-error";
 
 export interface AuthedUser {
   id: string; // postgres uuid
@@ -19,13 +20,8 @@ function reqMeta(req: Request) {
   return { method: req.method, path: url.pathname, ip: ip || undefined };
 }
 
-export class HttpError extends Error {
-  statusCode: number;
-  constructor(statusCode: number, message: string) {
-    super(message);
-    this.statusCode = statusCode;
-  }
-}
+// Re-exported so existing `import { HttpError } from "@/lib/auth-server"` keeps working.
+export { HttpError };
 
 // Verify the JWT from the Authorization header and load the user from the DB.
 export async function requireUser(req: Request): Promise<AuthedUser> {

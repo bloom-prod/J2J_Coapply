@@ -7,6 +7,7 @@ import { generateRoasts, generateSingleRoast } from "@/lib/gemini";
 import { NOT_YET_APPLIED_STATUS } from "@/lib/types";
 import { statusToEnum } from "@/lib/enums";
 import { getUserCommunityId, getCommunityMemberIds } from "@/lib/community";
+import { DEFAULT_COACH_TONE, type CoachTone } from "@/lib/coach-tone";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -173,9 +174,10 @@ export async function GET(req: Request) {
       }
     });
 
-    const userList: { uid: string; name: string }[] = userRows.map((u) => ({
+    const userList: { uid: string; name: string; tone: CoachTone }[] = userRows.map((u) => ({
       uid: u.id,
       name: u.name || "Someone",
+      tone: u.coachTone ?? DEFAULT_COACH_TONE,
     }));
 
     const cacheRows = await db
@@ -185,22 +187,25 @@ export async function GET(req: Request) {
 
     const cachedRoasts: Record<string, string> = {};
     const cachedCountMap: Record<string, number> = {};
+    const cachedToneMap: Record<string, string | null> = {};
     cacheRows.forEach((r) => {
+      cachedToneMap[r.userId] = r.tone;
       if (r.roastText) cachedRoasts[r.userId] = r.roastText;
       if (r.appsCount != null) cachedCountMap[r.userId] = r.appsCount;
     });
 
     const countMap = Object.fromEntries(userList.map((u) => [u.uid, countsByUid[u.uid] || 0]));
+    const toneMap = Object.fromEntries(userList.map((u) => [u.uid, u.tone])) as Record<string, CoachTone>;
     const needsGeneration = Object.keys(cachedRoasts).length === 0 || forceRegen;
 
     let roastByUid: Record<string, string>;
 
     if (needsGeneration) {
-      const userApps = userList.map((u) => ({ name: u.name, appsToday: countsByUid[u.uid] || 0 }));
+      const userApps = userList.map((u) => ({ name: u.name, appsToday: countsByUid[u.uid] || 0, tone: u.tone }));
       const roastByName = await generateRoasts(userApps);
       roastByUid = {};
       userList.forEach((u) => { roastByUid[u.uid] = roastByName[u.name] || ""; });
-      await writeRoasts(today, roastByUid, countMap, communityId);
+      await writeRoasts(today, roastByUid, countMap, toneMap, communityId);
     } else {
       roastByUid = { ...cachedRoasts };
       let regenerated = false;
@@ -208,15 +213,17 @@ export async function GET(req: Request) {
         const count = countsByUid[u.uid] || 0;
         const prev = cachedCountMap[u.uid] || 0;
         const crossedMilestone = MILESTONES.some((m) => count >= m && prev < m);
-        if (crossedMilestone) {
-          roastByUid[u.uid] = await generateSingleRoast(u.name, count);
+        // A member who changed their tone (or has no message yet) gets a fresh one.
+        const toneChanged = (cachedToneMap[u.uid] ?? null) !== u.tone;
+        if (crossedMilestone || toneChanged || !roastByUid[u.uid]) {
+          roastByUid[u.uid] = await generateSingleRoast(u.name, count, u.tone);
           regenerated = true;
         }
       }
       // Persist updated counts (and any milestone roasts) so milestone detection
       // has a fresh baseline.
       try {
-        await writeRoasts(today, roastByUid, countMap, communityId);
+        await writeRoasts(today, roastByUid, countMap, toneMap, communityId);
       } catch (cacheErr) {
         console.error("[shame] Cache write FAILED:", cacheErr);
       }
@@ -241,7 +248,13 @@ export async function GET(req: Request) {
   }
 }
 
-async function writeRoasts(dateStr: string, roastByUid: Record<string, string>, countMap: Record<string, number>, communityId: string) {
+async function writeRoasts(
+  dateStr: string,
+  roastByUid: Record<string, string>,
+  countMap: Record<string, number>,
+  toneMap: Record<string, CoachTone>,
+  communityId: string
+) {
   await db.transaction(async (tx) => {
     for (const [userId, roastText] of Object.entries(roastByUid)) {
       await tx
@@ -251,6 +264,7 @@ async function writeRoasts(dateStr: string, roastByUid: Record<string, string>, 
           userId,
           roastText,
           appsCount: countMap[userId] || 0,
+          tone: toneMap[userId] ?? null,
           communityId,
           generatedAt: new Date(),
         })
@@ -259,6 +273,7 @@ async function writeRoasts(dateStr: string, roastByUid: Record<string, string>, 
           set: {
             roastText,
             appsCount: countMap[userId] || 0,
+            tone: toneMap[userId] ?? null,
             communityId,
             generatedAt: new Date(),
           },

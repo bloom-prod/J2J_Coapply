@@ -1,6 +1,9 @@
+import { buildCoachPrompt, DEFAULT_COACH_TONE, fallbackCoachLine, type CoachTone } from "@/lib/coach-tone";
+
 interface UserApps {
   name: string;
   appsToday: number;
+  tone: CoachTone;
 }
 
 interface LLMProvider {
@@ -31,6 +34,7 @@ async function callLLM(
   provider: LLMProvider,
   systemPrompt: string,
   userPrompt: string,
+  temperature = 1.0,
 ): Promise<string | null> {
   try {
     const res = await fetch(provider.endpoint, {
@@ -45,7 +49,7 @@ async function callLLM(
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt },
         ],
-        temperature: 1.0,
+        temperature,
         reasoning: { enabled: true },
       }),
     });
@@ -82,12 +86,13 @@ async function callLLM(
 async function callWithFallback(
   systemPrompt: string,
   userPrompt: string,
+  temperature = 1.0,
 ): Promise<string | null> {
   const providers = getProviders();
   console.log("[LLM] callWithFallback — providers available:", providers.map((p) => p.name).join(", ") || "NONE");
   for (const provider of providers) {
     console.log(`[LLM] Trying ${provider.name}...`);
-    const result = await callLLM(provider, systemPrompt, userPrompt);
+    const result = await callLLM(provider, systemPrompt, userPrompt, temperature);
     if (result) {
       console.log(`[LLM] ${provider.name} succeeded (${result.length} chars)`);
       return result;
@@ -98,55 +103,52 @@ async function callWithFallback(
   return null;
 }
 
-function buildFallback(users: UserApps[]): Record<string, string> {
-  const fallback: Record<string, string> = {};
-  users.forEach((u) => {
-    fallback[u.name] = u.appsToday === 0
-      ? `${u.name}, you applied to zero jobs today. Even your resume is collecting dust.`
-      : `${u.name}, ${u.appsToday} app${u.appsToday !== 1 ? "s" : ""}? That's a start, but the job market isn't going to apply to itself.`;
-  });
-  return fallback;
-}
-
 /**
- * Generates a roast for each user with one API call per user.
- * (A single batched call blows the reasoning model's output budget, so we
- * call per member instead.)
+ * One daily wall message per member, each in that member's own coach tone.
+ * (One call per member: a single batched call blows the reasoning model's
+ * output budget.)
  */
 export async function generateRoasts(users: UserApps[]): Promise<Record<string, string>> {
-  const fallback = buildFallback(users);
-  if (getProviders().length === 0) return fallback;
-
   const result: Record<string, string> = {};
-  for (const u of users) {
-    result[u.name] = await generateSingleRoast(u.name, u.appsToday);
-  }
+  for (const u of users) result[u.name] = await generateSingleRoast(u.name, u.appsToday, u.tone);
   return result;
 }
 
-/**
- * Generates a single roast for one user (used for milestone regeneration).
- */
-export async function generateSingleRoast(name: string, appsToday: number): Promise<string> {
-  const fallback = appsToday >= 10
-    ? `${name}, ${appsToday} applications? You're a machine. The rest of the group should be embarrassed.`
-    : `${name}, ${appsToday} apps today. Keep going.`;
-
+/** One member's message (also used for milestone regeneration and tone changes). */
+export async function generateSingleRoast(name: string, appsToday: number, tone: CoachTone = DEFAULT_COACH_TONE): Promise<string> {
+  const fallback = fallbackCoachLine(name, appsToday, tone);
   if (getProviders().length === 0) return fallback;
 
-  const sysPrompt =
-    "You are the most vicious, no-mercy roast master in a job-hunting accountability group. Your sole purpose is to emotionally demolish lazy job seekers and make them feel genuine, burning shame. Be cruel, creative, and personal — go for the jugular. Compare them to the laziest, most pathetic things imaginable. Question their ambition, their discipline, their entire life trajectory. If they applied to zero jobs, annihilate them without mercy. If they barely tried, mock them relentlessly for being a quitter. Never be kind, never be polite, never hold back. Respond ONLY in English. Generate a single devastating roast (1-2 sentences, minimum 10 words). No hashtags. No emojis. No markdown. Use the exact name as given.";
-  const userPrompt = `"${name}" just hit ${appsToday} apps today! Hype them up while roasting the rest of the group for being lazy.`;
-
+  const { system, user } = buildCoachPrompt(name, appsToday, tone);
   for (let attempt = 1; attempt <= 3; attempt++) {
-    const result = await callWithFallback(sysPrompt, userPrompt);
-    if (result) {
-      console.log(`[LLM] roast for "${name}" (${appsToday} apps) attempt ${attempt}: ${result.slice(0, 200)}`);
-      return result;
-    }
-    console.warn(`[LLM] roast for "${name}" (${appsToday} apps) attempt ${attempt} FAILED`);
+    const result = await callWithFallback(system, user);
+    if (result) return result;
+    console.warn(`[LLM] wall message for "${name}" (${tone}, ${appsToday} apps) attempt ${attempt} failed`);
   }
-
-  console.warn(`[LLM] roast for "${name}" (${appsToday} apps) FAILED — using fallback: ${fallback}`);
   return fallback;
+}
+
+/** True when an LLM provider is configured (OPENROUTER_API_KEY). */
+export const hasLLM = () => getProviders().length > 0;
+
+/**
+ * Ask the LLM for a JSON value (copilot extraction). Returns null when no
+ * provider is configured, the call fails, or the reply isn't valid JSON.
+ */
+export async function completeJSON<T>(systemPrompt: string, userPrompt: string): Promise<T | null> {
+  if (!hasLLM()) return null;
+  const raw = await callWithFallback(systemPrompt, userPrompt, 0.2);
+  if (!raw) return null;
+  const body = raw.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "").trim();
+  try {
+    return JSON.parse(body) as T;
+  } catch {
+    const m = body.match(/[\[{][\s\S]*[\]}]/);
+    if (!m) return null;
+    try {
+      return JSON.parse(m[0]) as T;
+    } catch {
+      return null;
+    }
+  }
 }

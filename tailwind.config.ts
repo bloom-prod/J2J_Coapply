@@ -44,6 +44,30 @@ const config: Config = {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        // semantic bloom tokens (defined in globals.css, theme-aware) — prefer
+        // these over the raw palette below in new code
+        surface: {
+          DEFAULT: "var(--surface)",
+          raised: "var(--surface-raised)",
+          tint: "var(--surface-tint)",
+        },
+        ink: {
+          strong: "var(--ink-strong)",
+          muted: "var(--ink-muted)",
+          subtle: "var(--ink-subtle)",
+        },
+        line: {
+          subtle: "var(--line-subtle)",
+          strong: "var(--line-strong)",
+        },
+        brand: {
+          DEFAULT: "var(--brand)",
+          strong: "var(--brand-strong)",
+        },
+        calm: {
+          DEFAULT: "var(--calm)",
+          strong: "var(--calm-strong)",
+        },
         // raw bloom palette for bespoke visuals (pills, charts, forest, feed)
         bloom: {
           pink50: "#FDF0F5",
