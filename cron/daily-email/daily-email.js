@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Daily email cron — sends each user a recap of their LAST 24H from
+ * Weekly digest cron — sends each user a recap of their LAST 7 DAYS from
  * activity_log (applications applied, leetcode solves, job shares, status
  * changes) plus job suggestions pulled from the real jobboard.
  *
@@ -10,7 +10,7 @@
  * Setup:  put DATABASE_URL + SMTP_* (+ optional OPENROUTER_API_KEY) in cron/daily-email/.env
  * Run:    node cron/daily-email/daily-email.js            (sends email)
  *         node cron/daily-email/daily-email.js --dry-run  (print, don't send)
- * Cron:   schedule daily at ~6 AM EST
+ * Cron:   schedule weekly (Mondays) at ~6 AM EST
  */
 
 const path = require("path");
@@ -80,7 +80,7 @@ function shiftDateStr(dateStr, days) {
   return d.toISOString().slice(0, 10);
 }
 
-/** Report window that just closed: 6AM-6AM EST. Before 6 AM EST → two days back. */
+/** Last fully closed report day (6AM-6AM EST). Before 6 AM EST → two days back. */
 function yesterdayEST() {
   const now = new Date();
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -114,6 +114,13 @@ function dayRange(dateStr) {
   const dayEnd = new Date(`${shiftDateStr(dateStr, 1)}T06:00:00Z`);
   dayEnd.setTime(dayEnd.getTime() - offsetMs);
   return { dayStart, dayEnd };
+}
+
+/** The last 7 fully closed report days (6AM-6AM EST), ending yesterday. */
+function lastSevenDays() {
+  const endDay = yesterdayEST();
+  const startDay = shiftDateStr(endDay, -6);
+  return { startDay, endDay, start: dayRange(startDay).dayStart, end: dayRange(endDay).dayEnd };
 }
 
 // ── Activity → per-user summary ─────────────────────────────────────────
@@ -197,14 +204,14 @@ async function generateEmailContent(name, summary, availableJobs) {
     .map((j, i) => `- ${j.company}: ${j.job_role} (${j.job_location || "remote"})`)
     .join("\n");
 
-  const systemPrompt = `You are the most vicious, no-mercy roast master writing a daily morning email to a job hunter in an accountability group. Your sole purpose is to shame them into action with brutal, personal, creative insults. Go for the jugular — if they did nothing, destroy them; if they did little, mock them for being a quitter. Never be kind, never be polite, never hold back. Question their ambition, their discipline, their life choices.
+  const systemPrompt = `You are the most vicious, no-mercy roast master writing a weekly Monday morning email to a job hunter in an accountability group. Your sole purpose is to shame them into action with brutal, personal, creative insults. Go for the jugular — if they did nothing, destroy them; if they did little, mock them for being a quitter. Never be kind, never be polite, never hold back. Question their ambition, their discipline, their life choices.
 
 Respond ONLY in English. Respond ONLY with valid JSON, no markdown fences, with exactly two fields:
 - "subject": a short, savage subject line (no emojis, English).
-- "note": 2-3 sentences roasting their activity (or lack of it) in the last 24h, then commanding them to get to work. Must be English.`;
+- "note": 2-3 sentences roasting their activity (or lack of it) over the past week, then commanding them to get to work. Must be English.`;
 
-  const userPrompt = `${name}'s last 24h: ${summary}.
-Available jobs they could apply to today:
+  const userPrompt = `${name}'s last 7 days: ${summary}.
+Available jobs they could apply to this week:
 ${jobLines}
 Roast them and tell them to apply.`;
 
@@ -237,11 +244,11 @@ function buildFallbackContent(name, summary) {
   const idle = /did absolutely nothing/.test(summary);
   return {
     subject: idle
-      ? `${name}, nothing in 24h? Seriously?`
-      : `${name}, here's your recap. Step it up.`,
+      ? `${name}, nothing all week? Seriously?`
+      : `${name}, here's your week. Step it up.`,
     note: idle
-      ? `${name}, your last 24 hours were a total zero: ${summary}. The job market isn't going to apply to itself. Open your laptop and get to work NOW.`
-      : `${name}, you ${summary} in the last 24h. Cute. Now do more — those jobs below aren't going to apply to themselves.`,
+      ? `${name}, your whole week was a total zero: ${summary}. The job market isn't going to apply to itself. Open your laptop and get to work NOW.`
+      : `${name}, you ${summary} this past week. Cute. Now do more — those jobs below aren't going to apply to themselves.`,
   };
 }
 
@@ -282,7 +289,7 @@ function buildEmailHtml(name, summary, note, jobs) {
 <head><meta charset="utf-8"/></head>
 <body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;padding:20px;color:#1a1a1a;">
   <h2 style="margin-bottom:4px;">Good morning, ${escapeHtml(name)}!</h2>
-  <p style="color:#666;margin-top:0;">Your last 24 hours in the garden.</p>
+  <p style="color:#666;margin-top:0;">Your week in the garden.</p>
 
   <div style="background:#f0f9ff;border-left:4px solid #2563eb;padding:16px;border-radius:0 8px 8px 0;margin:20px 0;">
     <div style="color:#666;">You ${escapeHtml(summary)}</div>
@@ -290,7 +297,7 @@ function buildEmailHtml(name, summary, note, jobs) {
 
   <p style="line-height:1.6;">${escapeHtml(note)}</p>
 
-  <h3 style="margin-top:28px;">From the job board — apply today</h3>
+  <h3 style="margin-top:28px;">From the job board — apply this week</h3>
   <table style="width:100%;border-collapse:collapse;">
     ${jobRows}
   </table>
@@ -304,11 +311,10 @@ function buildEmailHtml(name, summary, note, jobs) {
 
 // ── Main ────────────────────────────────────────────────────────────────
 async function main() {
-  const yesterday = yesterdayEST();
-  const { dayStart, dayEnd } = dayRange(yesterday);
+  const { startDay, endDay, start: dayStart, end: dayEnd } = lastSevenDays();
 
-  console.log(`[daily-email] Reporting on: ${yesterday} ${DRY_RUN ? "(DRY RUN — no mail sent)" : ""}`);
-  logEvent("info", "cron.start", { reportDate: yesterday, dryRun: DRY_RUN });
+  console.log(`[daily-email] Reporting on: ${startDay} → ${endDay} (7 days) ${DRY_RUN ? "(DRY RUN — no mail sent)" : ""}`);
+  logEvent("info", "cron.start", { reportStart: startDay, reportEnd: endDay, dryRun: DRY_RUN });
 
   const [users, activities, jobBoard] = await Promise.all([
     sql`
@@ -358,7 +364,7 @@ async function main() {
       await transporter.sendMail({
         from: FROM_EMAIL,
         to: user.email,
-        subject: content.subject || "Your daily job hunt update",
+        subject: content.subject || "Your weekly job hunt update",
         html,
       });
       console.log(`  Sent -> ${user.email} (${name}) | "${content.subject}" | ${content.note}`);
