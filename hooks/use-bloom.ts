@@ -24,6 +24,8 @@ interface ApiApplication {
   location: string;
   date: string;
   salary: string;
+  description: string;
+  lastEditedVia?: string;
   url: string;
   recruiter: string;
   followup: string;
@@ -51,6 +53,8 @@ function mapDoc(x: ApiApplication): Job {
     location: x.location || "",
     date: x.date || "",
     salary: x.salary || "",
+    description: x.description || "",
+    lastEditedVia: x.lastEditedVia || "",
     url: x.url || "",
     recruiter: x.recruiter || "",
     followup: x.followup || "",
@@ -112,6 +116,9 @@ export function useBloom() {
   const [interviewPrepPosts, setInterviewPrepPosts] = useState<InterviewPrepPost[]>([]);
   const [interviewPrepComments, setInterviewPrepComments] = useState<Record<string, InterviewPrepComment[]>>({});
   const [pending, setPending] = useState<Pending>(EMPTY_PENDING);
+  // Bumped on every live (SSE) refresh signal so views with their own data,
+  // like Discover, know to refetch.
+  const [liveTick, setLiveTick] = useState(0);
   const [userProfiles, setUserProfiles] = useState<Map<string, { name: string; color: string }> | null>(null);
   // uid → latest display name from userProfiles collection
   const [uidNameMap, setUidNameMap] = useState<Map<string, string>>(new Map());
@@ -180,25 +187,47 @@ export function useBloom() {
     refresh();
 
     // Push refreshes over SSE instead of polling every 15s (see /api/live).
-    // EventSource auto-reconnects; a slow fallback poll keeps data fresh if
-    // push is ever unavailable. On each `refresh` event we refetch the (now on
-    // push) endpoints once, not on a timer.
+    // The stream is authorised with a short-lived ticket (never the session
+    // JWT in the URL). Tickets expire after 60s, so instead of letting
+    // EventSource auto-reconnect with a stale URL we close it on error and
+    // reconnect with a fresh ticket, backing off up to 30s. A slow fallback
+    // poll keeps data fresh if push is ever unavailable.
     let es: EventSource | null = null;
-    let esToken = "";
-    const openLive = () => {
-      const token = getToken();
-      if (!token || token === esToken) return;
-      esToken = token;
-      es?.close();
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let retryDelay = 1000;
+    const scheduleReconnect = () => {
+      if (cancelled || retryTimer) return;
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        void openLive();
+      }, retryDelay);
+      retryDelay = Math.min(retryDelay * 2, 30000);
+    };
+    const openLive = async () => {
+      if (cancelled || !getToken()) return;
       try {
-        es = new EventSource(`/api/live?token=${encodeURIComponent(token)}`);
-        es.addEventListener("refresh", () => { if (!cancelled) refresh(); });
-        es.onerror = () => { /* EventSource reconnects automatically */ };
+        const res = await fetch("/api/live/ticket", { method: "POST", headers: authHeaders() });
+        const d = await res.json().catch(() => null);
+        if (cancelled) return;
+        if (!res.ok || !d?.ticket) throw new Error("no ticket");
+        es?.close();
+        es = new EventSource(`/api/live?ticket=${encodeURIComponent(d.ticket)}`);
+        es.addEventListener("refresh", () => {
+          if (cancelled) return;
+          refresh();
+          setLiveTick((t) => t + 1);
+        });
+        es.onopen = () => { retryDelay = 1000; };
+        es.onerror = () => {
+          es?.close();
+          es = null;
+          scheduleReconnect();
+        };
       } catch {
-        es = null;
+        scheduleReconnect();
       }
     };
-    openLive();
+    void openLive();
     const fallbackPoll = setInterval(refresh, 60000);
 
     // uid→name/color map comes from the server. We fetch it alongside the
@@ -237,6 +266,7 @@ export function useBloom() {
     return () => {
       cancelled = true;
       clearInterval(fallbackPoll);
+      if (retryTimer) clearTimeout(retryTimer);
       es?.close();
       window.removeEventListener("focus", onFocus);
     };
@@ -306,9 +336,14 @@ export function useBloom() {
     []
   );
 
+  /**
+   * Optimistically create an application. Resolves to the server id (or
+   * undefined on failure). Pass `{ silent: true }` when the caller shows its
+   * own confirmation (e.g. Discover's toast with Undo).
+   */
   const createJob = useCallback(
-    async (data: Record<string, string>) => {
-      if (!user) return;
+    async (data: Record<string, string>, opts?: { silent?: boolean }): Promise<string | undefined> => {
+      if (!user) return undefined;
       const tempId = "tmp-" + Math.random().toString(36).slice(2);
       const now = new Date().toISOString();
       const temp: Job = {
@@ -321,6 +356,7 @@ export function useBloom() {
         location: data.location || "",
         date: data.date || "",
         salary: data.salary || "",
+        description: data.description || "",
         url: data.url || "",
         recruiter: data.recruiter || "",
         followup: data.followup || "",
@@ -345,9 +381,11 @@ export function useBloom() {
             adds: p.adds.map((a) => (a.id === tempId ? { ...a, id: result.id! } : a)),
           }));
         }
-        toast.success("Application added 🌸 — a new tree is growing!");
+        if (!opts?.silent) toast.success("Application added 🌸 — a new tree is growing!");
+        return result.id || undefined;
       } catch (e) {
         toast.error("Save failed — " + (e as Error).message);
+        return undefined;
       } finally {
         setPending((p) => ({ ...p, adds: p.adds.filter((a) => a.id !== currentId) }));
       }
@@ -371,6 +409,7 @@ export function useBloom() {
           location: data.location || "",
           date: data.date || "",
           salary: data.salary || "",
+          description: data.description || "",
           url: data.url || "",
           recruiter: data.recruiter || "",
           followup: data.followup || "",
@@ -434,11 +473,11 @@ export function useBloom() {
   );
 
   const updateJob = useCallback(
-    async (id: string, data: Record<string, string>) => {
+    async (id: string, data: Record<string, string>, opts?: { silent?: boolean }) => {
       setPending((p) => ({ ...p, patches: { ...p.patches, [id]: { ...p.patches[id], ...data } } }));
       try {
         await authedFetch("PUT", { id, ...data });
-        toast.success("Updated 🌿");
+        if (!opts?.silent) toast.success("Updated 🌿");
       } catch (e) {
         toast.error("Save failed — " + (e as Error).message);
       } finally {
@@ -843,6 +882,7 @@ export function useBloom() {
     user,
     authReady,
     loading,
+    liveTick,
     allJobs,
     myJobs,
     feed,

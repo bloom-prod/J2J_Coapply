@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/ui/icon";
 import { useEffect, useState } from "react";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -32,45 +33,45 @@ const STAGES = [
 const FEATURES = [
   {
     k: "tracker",
-    icon: "ti-list-check",
+    icon: "list-check" as const,
     title: "A tracker that remembers",
     body: "Every application with its status history, priority, recruiter, follow-up date and notes. Import a spreadsheet, export a CSV, add one with ⌘K.",
     wide: true,
   },
   {
     k: "community",
-    icon: "ti-plant-2",
+    icon: "sprout" as const,
     title: "A shared garden",
     body: "Join a community and watch everyone's progress land in a live feed. Wins are louder when someone's cheering.",
   },
   {
     k: "insights",
-    icon: "ti-chart-dots-3",
+    icon: "chart" as const,
     title: "Insights that tell the truth",
     body: "Response rates, funnel Sankeys and a timeline of where things stall.",
   },
   {
     k: "leetcode",
-    icon: "ti-code",
+    icon: "code" as const,
     title: "LeetCode, synced",
     body: "Problems sync daily and count toward a group leaderboard.",
   },
   {
     k: "jobs",
-    icon: "ti-briefcase",
+    icon: "briefcase" as const,
     title: "A job board fed by friends",
     body: "Share a posting in one click. Save someone else's find straight into your tracker.",
   },
   {
     k: "prep",
-    icon: "ti-messages",
+    icon: "messages" as const,
     title: "Interview prep & resume review",
     body: "Post what a company asked, upload resumes and trade line-by-line comments.",
     wide: true,
   },
   {
     k: "shame",
-    icon: "ti-flame",
+    icon: "flame" as const,
     title: "The wall of shame",
     body: "Didn't apply today? A daily roast will find you. Streaks keep the fire going.",
   },
@@ -151,7 +152,7 @@ export function LandingPage({ onAuth }: { onAuth: (mode: AuthMode) => void }) {
             </p>
             <div className="lp-cta-row">
               <button className="lp-btn lp-btn-primary lp-btn-lg" onClick={() => onAuth("signup")}>
-                Start your garden <i className="ti ti-arrow-right" />
+                Start your garden <Icon name="arrow-right" />
               </button>
               <button className="lp-btn lp-btn-outline lp-btn-lg" onClick={() => onAuth("login")}>
                 I have an account
@@ -222,7 +223,7 @@ export function LandingPage({ onAuth }: { onAuth: (mode: AuthMode) => void }) {
           <div className="lp-bento">
             {FEATURES.map((f) => (
               <article key={f.k} className={`lp-card lp-card-${f.k}${"wide" in f && f.wide ? " lp-wide" : ""}`}>
-                <div className="lp-card-icon"><i className={`ti ${f.icon}`} /></div>
+                <div className="lp-card-icon"><Icon name={f.icon} /></div>
                 <h3>{f.title}</h3>
                 <p>{f.body}</p>
                 {f.k === "tracker" && (
@@ -230,7 +231,7 @@ export function LandingPage({ onAuth }: { onAuth: (mode: AuthMode) => void }) {
                     {["Applied", "OA", "Interview", "Offer"].map((s, i, arr) => (
                       <span key={s} className="lp-mini-step">
                         <span className={`pill s-${s}`}>{s}</span>
-                        {i < arr.length - 1 && <i className="ti ti-chevron-right" />}
+                        {i < arr.length - 1 && <Icon name="chevron-right" />}
                       </span>
                     ))}
                   </div>
@@ -280,7 +281,7 @@ export function LandingPage({ onAuth }: { onAuth: (mode: AuthMode) => void }) {
           </h2>
           <div className="lp-cta-row lp-center">
             <button className="lp-btn lp-btn-primary lp-btn-lg" onClick={() => onAuth("signup")}>
-              Request access <i className="ti ti-arrow-right" />
+              Request access <Icon name="arrow-right" />
             </button>
             <button className="lp-btn lp-btn-ghost lp-btn-lg" onClick={() => onAuth("login")}>
               Log in

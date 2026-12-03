@@ -50,6 +50,48 @@
       "when": 1786497466932,
       "tag": "0006_add_waiting_status_and_user_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795411281130,
+      "tag": "0007_discover_dismissals",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795411837778,
+      "tag": "0008_application_description",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795413257636,
+      "tag": "0009_coach_tone",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795413645140,
+      "tag": "0010_agent_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795414519831,
+      "tag": "0011_digest_email",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795414606180,
+      "tag": "0012_oauth",
+      "breakpoints": true
     }
   ]
 }

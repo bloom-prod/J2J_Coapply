@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "digest_email" boolean DEFAULT false NOT NULL;

@@ -6,6 +6,7 @@ import { requireUser, HttpError } from "@/lib/auth-server";
 import { invalidateName } from "@/db/activity";
 import { resolveUserColor } from "@/lib/user-colors";
 import { isSafeHttpUrl } from "@/lib/safe-url";
+import { DEFAULT_COACH_TONE, parseCoachTone } from "@/lib/coach-tone";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -45,6 +46,8 @@ export async function GET(req: Request) {
         websiteUrl: row?.websiteUrl || "",
         leetcodeRepoUrl: row?.leetcodeRepoUrl || "",
         leetcodeLastSyncedAt: row?.leetcodeLastSyncedAt ? row.leetcodeLastSyncedAt.toISOString() : "",
+        coachTone: row?.coachTone ?? DEFAULT_COACH_TONE,
+        digestEmail: row?.digestEmail ?? false,
       },
     });
   } catch (err) {
@@ -72,6 +75,12 @@ export async function PUT(req: Request) {
       updates.leetcodeRepoUrl = url;
       if (url) updates.leetcodeLastSyncedAt = null; // Reset sync time when connecting
     }
+    if (body.coachTone !== undefined) {
+      const tone = parseCoachTone(body.coachTone);
+      if (!tone) throw new HttpError(400, "Tone must be SUPPORTIVE, PLAYFUL or ROAST");
+      updates.coachTone = tone;
+    }
+    if (body.digestEmail !== undefined) updates.digestEmail = body.digestEmail === true || body.digestEmail === "true";
     if (Object.keys(updates).length === 0) {
       throw new HttpError(400, "No fields to update");
     }

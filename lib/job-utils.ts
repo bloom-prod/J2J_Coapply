@@ -100,3 +100,13 @@ export function currentStreak(appliedDates: string[], now: Date = new Date()): n
   }
   return streak;
 }
+
+/** Today's date in the user's local timezone (YYYY-MM-DD). */
+export function localTodayISO(): string {
+  return localDay(new Date());
+}
+
+/** Shift a YYYY-MM-DD day by whole days (local calendar). */
+export function addDaysISO(day: string, delta: number): string {
+  return shiftDay(day, delta);
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/ui/icon";
 import { useEffect, useRef, useState } from "react";
 import type { NotesSaveState } from "@/lib/types";
 
@@ -55,6 +56,7 @@ export function NotesEditor({
       <textarea
         ref={ref}
         className="notes-textarea"
+        aria-label="Notes"
         style={{ minHeight }}
         value={value}
         placeholder={PLACEHOLDER}
@@ -147,7 +149,7 @@ export function NotesDrawer({
         <div className="notes-drawer-head">
           <div className="notes-drawer-title">🗒️ Notes</div>
           <button type="button" className="abtn" onClick={() => setOpen(false)} aria-label="Close notes">
-            <i className="ti ti-x" />
+            <Icon name="x" />
           </button>
         </div>
         <div className="notes-drawer-body">

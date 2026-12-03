@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/ui/icon";
 import { useEffect, useRef, useState } from "react";
 import { getToken } from "@/lib/client-auth";
 import type { Resume, ResumeComment } from "@/lib/types";
@@ -185,7 +186,7 @@ export function ResumeTab({
                 padding: "8px 10px", textAlign: "center",
                 background: "var(--pink-50)", transition: "background .15s",
               }}>
-                {uploadFile ? <><i className="ti ti-file-type-pdf" style={{ color: "var(--danger)", marginRight: 5 }} />{uploadFile.name}</> : "Click to select PDF (max 700 KB)"}
+                {uploadFile ? <><Icon name="file-pdf" style={{ color: "var(--danger)", marginRight: 5 }} />{uploadFile.name}</> : "Click to select PDF (max 700 KB)"}
                 <input ref={fileRef} type="file" accept=".pdf" style={{ display: "none" }}
                   onChange={(e) => setUploadFile(e.target.files?.[0] || null)} />
               </label>
@@ -194,13 +195,13 @@ export function ResumeTab({
                   {uploading ? "Uploading…" : "Upload"}
                 </Button>
                 <Button size="sm" variant="outline" className="rounded-full" onClick={() => { setShowUpload(false); setUploadTitle(""); setUploadFile(null); }}>
-                  <i className="ti ti-x" />
+                  <Icon name="x" />
                 </Button>
               </div>
             </div>
           ) : (
             <Button size="sm" variant="outline" className="rounded-full w-full" onClick={() => setShowUpload(true)}>
-              <i className="ti ti-upload" /> Add Resume
+              <Icon name="upload" /> Add Resume
             </Button>
           )}
         </div>
@@ -242,14 +243,14 @@ export function ResumeTab({
                         transition: "background .12s",
                       }}
                     >
-                      <i className="ti ti-file-type-pdf" style={{ color: "var(--danger)", fontSize: 16, flexShrink: 0 }} />
+                      <Icon name="file-pdf" style={{ color: "var(--danger)", fontSize: 16, flexShrink: 0 }} />
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 13, fontWeight: 600, color: active ? "var(--pink-600)" : "var(--text-dark)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.title}</div>
                         <div style={{ fontSize: 11, color: "var(--text-light)", marginTop: 1 }}>{fmtTime(r.uploadedAt)}</div>
                       </div>
                       {r.userId === currentUid && (
                         <button className="abtn" onClick={(e) => { e.stopPropagation(); handleDelete(r.id); }} title="Delete" style={{ opacity: 0.6 }}>
-                          <i className="ti ti-trash" style={{ fontSize: 13 }} />
+                          <Icon name="trash" style={{ fontSize: 13 }} />
                         </button>
                       )}
                     </div>
@@ -349,7 +350,7 @@ export function ResumeTab({
                               title={c.resolved ? "Unresolve" : "Mark resolved"}
                               style={{ color: c.resolved ? "var(--sage-400)" : "var(--text-light)", padding: "2px 4px" }}
                             >
-                              <i className={`ti ${c.resolved ? "ti-rotate-clockwise" : "ti-x"}`} style={{ fontSize: 12 }} />
+                              <Icon name={c.resolved ? "rotate" : "x"} style={{ fontSize: 12 }} />
                             </button>
                           )}
                         </div>

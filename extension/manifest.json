@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "J2J — Save this job",
+  "short_name": "J2J",
+  "version": "1.0.0",
+  "description": "Save the job posting you're looking at to your J2J tracker in one click.",
+  "action": { "default_popup": "popup.html", "default_title": "Save this job to J2J" },
+  "permissions": ["activeTab", "storage"],
+  "commands": {
+    "_execute_action": { "suggested_key": { "default": "Alt+Shift+J" }, "description": "Save this job" }
+  }
+}

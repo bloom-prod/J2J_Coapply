@@ -8,13 +8,14 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "node tests/shame-wall.test.mjs && npx tsx tests/streak.test.ts",
+    "test": "node tests/shame-wall.test.mjs && npx tsx tests/streak.test.ts && npx tsx tests/application-schema.test.ts && npx tsx tests/discover-feed.test.ts && npx tsx tests/coach-tone.test.ts && npx tsx tests/copilot-parse.test.ts && npx tsx tests/pipeline.test.ts && npx tsx tests/job-extract.test.ts && npx tsx tests/digest.test.ts && npx tsx tests/copilot-evals.test.ts && npx tsx tests/agent-surface.test.ts",
     "test:db": "tsx tests/db-integration.test.ts",
     "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1106.0",
     "@radix-ui/react-dialog": "^1.1.2",
+    "@radix-ui/react-dropdown-menu": "^2.1.2",
     "@radix-ui/react-label": "^2.1.0",
     "@radix-ui/react-select": "^2.1.2",
     "@radix-ui/react-slot": "^1.1.0",
@@ -34,7 +35,8 @@
     "sonner": "^1.5.0",
     "tailwind-merge": "^2.5.4",
     "tailwindcss-animate": "^1.0.7",
-    "xlsx": "^0.18.5"
+    "xlsx": "^0.18.5",
+    "zod": "^3.23.8"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",

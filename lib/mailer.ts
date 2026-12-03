@@ -65,3 +65,7 @@ export async function sendFeedbackEmail(opts: {
       `— bloom tracker 🌿`,
   });
 }
+/** Generic plain-text + HTML email (daily digest, etc.). */
+export async function sendEmail(opts: { to: string; subject: string; text: string; html?: string }): Promise<void> {
+  await transport().sendMail({ from: from(), ...opts });
+}

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Save to J2J</title>
+<link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header><span aria-hidden="true">🌿</span> <strong>Save to J2J</strong>
+    <button id="gear" class="link" type="button" aria-label="Connection settings">Settings</button>
+  </header>
+
+  <form id="setup" hidden>
+    <p class="muted">Create a token in J2J → Settings → Connected agents (the <code>applications:read</code> and <code>applications:write</code> permissions are enough), then paste it here.</p>
+    <label for="server">J2J address</label>
+    <input id="server" type="url" placeholder="https://j2j.pxndey.com" required />
+    <label for="token">Token</label>
+    <input id="token" type="password" placeholder="j2j_pat_…" autocomplete="off" required />
+    <button type="submit">Save connection</button>
+  </form>
+
+  <form id="save" hidden>
+    <p id="status" class="muted" role="status">Reading this page…</p>
+    <label for="company">Company</label>
+    <input id="company" required />
+    <label for="role">Role</label>
+    <input id="role" required />
+    <label for="state">Status</label>
+    <select id="state">
+      <option>Want to Apply</option>
+      <option>Applied</option>
+    </select>
+    <button id="go" type="submit" disabled>Save job</button>
+    <p id="result" role="alert"></p>
+  </form>
+  <script src="popup.js"></script>
+</body>
+</html>

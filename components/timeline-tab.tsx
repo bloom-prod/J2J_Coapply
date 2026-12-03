@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/ui/icon";
 import { useMemo } from "react";
 import type { Job } from "@/lib/types";
 import { fmtDate, statusKey } from "@/lib/job-utils";
@@ -41,7 +42,7 @@ export function TimelineTab({ jobs, onEdit }: { jobs: Job[]; onEdit: (j: Job) =>
                   {j.followup && <span className="tl-date" style={{ color: "var(--sage-400)" }}>· follow-up {fmtDate(j.followup)}</span>}
                 </div>
               </div>
-              <button className="abtn" onClick={() => onEdit(j)} title="Edit"><i className="ti ti-edit" /></button>
+              <button className="abtn" onClick={() => onEdit(j)} title="Edit"><Icon name="edit" /></button>
             </div>
           ))
         )}

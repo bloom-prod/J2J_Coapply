@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/ui/icon";
 import { useState } from "react";
 import { getCurrentUser } from "@/lib/client-auth";
 import { timeAgo } from "@/lib/job-utils";
@@ -18,6 +19,8 @@ interface Props {
   onAddComment: (postId: string, text: string) => Promise<void>;
   onFetchComments: (postId: string) => Promise<void>;
   onRefresh: () => Promise<void>;
+  /** Initial company filter (from ?q=, e.g. the Today page's prep link). */
+  initialSearch?: string;
 }
 
 export function InterviewPrepTab({
@@ -29,6 +32,7 @@ export function InterviewPrepTab({
   onAddComment,
   onFetchComments,
   onRefresh,
+  initialSearch = "",
 }: Props) {
   const [showForm, setShowForm] = useState(false);
   const [title, setTitle] = useState("");
@@ -41,7 +45,7 @@ export function InterviewPrepTab({
   const [postingComment, setPostingComment] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedCompany, setSelectedCompany] = useState<string | null>(null);
-  const [companySearch, setCompanySearch] = useState("");
+  const [companySearch, setCompanySearch] = useState(initialSearch);
 
   const myUid = getCurrentUser()?.id;
 
@@ -120,7 +124,7 @@ export function InterviewPrepTab({
             onClick={handleRefresh}
             disabled={refreshing}
           >
-            <i className="ti ti-refresh" /> {refreshing ? "Refreshing…" : "Refresh"}
+            <Icon name="refresh" /> {refreshing ? "Refreshing…" : "Refresh"}
           </Button>
           <Button
             variant="outline"
@@ -128,13 +132,13 @@ export function InterviewPrepTab({
             className="rounded-full"
             onClick={() => setShowForm((v) => !v)}
           >
-            <i className="ti ti-plus" /> New Post
+            <Icon name="plus" /> New Post
           </Button>
         </div>
       </div>
 
       <div className="privacy-note">
-        <i className="ti ti-info-circle" /> Share interview prep materials, tips, and resources with the group.
+        <Icon name="info" /> Share interview prep materials, tips, and resources with the group.
       </div>
 
       {showForm && (
@@ -208,6 +212,7 @@ export function InterviewPrepTab({
           <div className="interview-prep-sidebar-title">Companies</div>
           <Input
             placeholder="Search..."
+            aria-label="Search companies"
             value={companySearch}
             onChange={(e) => setCompanySearch(e.target.value)}
             className="interview-prep-search"
@@ -264,14 +269,10 @@ export function InterviewPrepTab({
                             handleDelete(post.id);
                           }}
                         >
-                          <i className="ti ti-trash" />
+                          <Icon name="trash" />
                         </button>
                       )}
-                      <i
-                        className={`ti ti-chevron-${
-                          expandedPostId === post.id ? "up" : "down"
-                        }`}
-                      />
+                      <Icon name={expandedPostId === post.id ? "chevron-up" : "chevron-down"} />
                     </div>
                   </div>
 

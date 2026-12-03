@@ -95,6 +95,7 @@ export const FIELD_KEYS = [
   "location",
   "date",
   "salary",
+  "description",
   "url",
   "recruiter",
   "followup",
@@ -112,6 +113,9 @@ export interface Job {
   location: string;
   date: string;
   salary: string;
+  description?: string;
+  /** Attribution of the last edit (owner only), e.g. "mcp · Claude Desktop". */
+  lastEditedVia?: string;
   url: string;
   recruiter: string;
   followup: string;
@@ -149,6 +153,8 @@ export interface UserProfile {
   websiteUrl?: string;
   leetcodeRepoUrl?: string;
   leetcodeLastSyncedAt?: string;
+  coachTone?: "SUPPORTIVE" | "PLAYFUL" | "ROAST";
+  digestEmail?: boolean;
 }
 
 export interface LeetCodeProblemDoc {

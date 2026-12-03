@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/ui/icon";
 import { useEffect, useMemo, useState } from "react";
 import {
   Bar,
@@ -236,7 +237,7 @@ export function CommunityTab({ allJobs, feed, userColors }: { allJobs: Job[]; fe
         <span className="sec-title">Community garden</span>
       </div>
       <div className="privacy-note">
-        <i className="ti ti-info-circle" /> Stats below are pooled across everyone using bloom right now.
+        <Icon name="info" /> Stats below are pooled across everyone using bloom right now.
       </div>
 
       <ShameWall />
@@ -254,16 +255,16 @@ export function CommunityTab({ allJobs, feed, userColors }: { allJobs: Job[]; fe
       <div className="comm-grid" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         {/* Row 1: three equal charts */}
         <div className="charts-row-3">
-          <div className="chart-card"><div className="it">Status mix (everyone)</div><div className="chart-wrap"><Donut data={charts.status} colors={STATUS_COLORS} dark={dark} /></div></div>
-          <div className="chart-card"><div className="it">Interview funnel</div><div className="chart-wrap"><VBar data={charts.funnel} fill={dark ? "#78AEDE" : "#185FA5"} dark={dark} /></div></div>
-          <div className="chart-card"><div className="it">Most-applied companies</div><div className="chart-wrap"><HBar data={charts.companies} fill={dark ? "#E07BA0" : "#F2AECF"} dark={dark} /></div></div>
+          <div className="chart-card"><h3 className="it">Status mix (everyone)</h3><div className="chart-wrap" role="img" aria-label={"Status mix (everyone) chart"}><Donut data={charts.status} colors={STATUS_COLORS} dark={dark} /></div></div>
+          <div className="chart-card"><h3 className="it">Interview funnel</h3><div className="chart-wrap" role="img" aria-label={"Interview funnel chart"}><VBar data={charts.funnel} fill={dark ? "#78AEDE" : "#185FA5"} dark={dark} /></div></div>
+          <div className="chart-card"><h3 className="it">Most-applied companies</h3><div className="chart-wrap" role="img" aria-label={"Most-applied companies chart"}><HBar data={charts.companies} fill={dark ? "#E07BA0" : "#F2AECF"} dark={dark} /></div></div>
         </div>
 
         {/* Row 2: two equal charts */}
         <div className="charts-row-2">
           <div className="chart-card">
-            <div className="it">Applications by role category</div>
-            <div className="chart-wrap">
+            <h3 className="it">Applications by role category</h3>
+            <div className="chart-wrap" role="img" aria-label={"Applications by role category chart"}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={stats?.roleCatData || []} margin={{ left: 0, right: 8, top: 4, bottom: 40 }}>
                   <CartesianGrid vertical={false} stroke={dark ? "#2E2B3C" : "#F0F5F0"} />
@@ -280,8 +281,8 @@ export function CommunityTab({ allJobs, feed, userColors }: { allJobs: Job[]; fe
           </div>
 
           <div className="chart-card">
-            <div className="it">Weekly application volume</div>
-            <div className="chart-wrap">
+            <h3 className="it">Weekly application volume</h3>
+            <div className="chart-wrap" role="img" aria-label={"Weekly application volume chart"}>
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={weeklyData} margin={{ left: 0, right: 12, top: 6, bottom: 4 }}>
                   <CartesianGrid stroke={dark ? "#2E2B3C" : "#F0F5F0"} vertical={false} />

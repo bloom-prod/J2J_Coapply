@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/ui/icon";
 import { useCallback, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import {
@@ -187,7 +188,7 @@ export function ImportDialog({
                   onClick={() => inputRef.current?.click()}
                   style={{ marginTop: 4 }}
                 >
-                  <i className="ti ti-upload" /> Choose .xlsx file
+                  <Icon name="upload" /> Choose .xlsx file
                 </Button>
                 <input
                   ref={inputRef}
@@ -241,7 +242,7 @@ export function ImportDialog({
                 onClick={reset}
                 style={{ padding: "2px 8px", fontSize: 12 }}
               >
-                <i className="ti ti-refresh" /> Choose different file
+                <Icon name="refresh" /> Choose different file
               </Button>
             </div>
 
@@ -354,7 +355,7 @@ export function ImportDialog({
                 Cancel
               </Button>
               <Button onClick={doImport} disabled={importing || selected.size === 0}>
-                <i className={importing ? "ti ti-loader-2" : "ti ti-check"} />
+                <Icon name={importing ? "loader" : "check"} />
                 {importing ? "Importing…" : `Import ${selected.size} application${selected.size === 1 ? "" : "s"}`}
               </Button>
             </div>

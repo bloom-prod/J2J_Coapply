@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/ui/icon";
 import { useEffect, useState } from "react";
 import { authHeaders, getActiveCommunityId, setActiveCommunityId } from "@/lib/client-auth";
 import { Button } from "@/components/ui/button";
@@ -140,11 +141,11 @@ export function CommunitySelector() {
         onClick={() => setOpen(true)}
         title="Switch community"
       >
-        <i className="ti ti-users" />
+        <Icon name="users" />
         <span className="hidden sm:inline max-w-[100px] truncate">
           {activeCommunity ? activeCommunity.name : "Community"}
         </span>
-        <i className="ti ti-chevron-down" style={{ fontSize: 11 }} />
+        <Icon name="chevron-down" style={{ fontSize: 11 }} />
       </Button>
 
       {/* Community manager dialog */}

@@ -2,6 +2,19 @@
 const nextConfig = {
   output: "standalone",
   reactStrictMode: true,
+  // Jobs became Discover (Phase 1a). Keep old links and bookmarks working.
+  async redirects() {
+    return [{ source: "/jobs", destination: "/discover", permanent: false }];
+  },
+  // OAuth discovery for MCP connectors (RFC 8414 / RFC 9728) lives under /api/oauth.
+  async rewrites() {
+    return [
+      { source: "/.well-known/oauth-authorization-server", destination: "/api/oauth/metadata" },
+      { source: "/.well-known/oauth-authorization-server/:path*", destination: "/api/oauth/metadata" },
+      { source: "/.well-known/oauth-protected-resource", destination: "/api/oauth/resource" },
+      { source: "/.well-known/oauth-protected-resource/:path*", destination: "/api/oauth/resource" },
+    ];
+  },
   // Ensure the service worker and generated icons are served with correct MIME types.
   async headers() {
     return [

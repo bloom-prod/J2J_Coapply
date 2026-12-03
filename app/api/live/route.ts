@@ -1,27 +1,26 @@
 import postgres from "postgres";
-import { verifyToken } from "@/lib/jwt";
+import { verifySseTicket } from "@/lib/jwt";
 import { LIVE_CHANNEL } from "@/lib/live";
 import { logger } from "@/lib/logger";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// Server-Sent Events: bubbly any `bloom_changes` NOTIFY as a `refresh` event so
+// Server-Sent Events: relay any `bloom_changes` NOTIFY as a `refresh` event so
 // the client can refetch instead of polling. EventSource can't set an
-// Authorization header, so the JWT travels as a short-lived query param for the
-// duration of this stream (the data it triggers is still fetched with the
-// Bearer header). A `: ping` comment every 25s keeps proxies from idle-timeout
-// killing the connection.
+// Authorization header, so the client first trades its session JWT for a
+// 60-second, SSE-only ticket at POST /api/live/ticket and passes that as
+// `?ticket=`. The ticket is only checked at connect; the stream then lives on.
+// A `: ping` comment every 25s keeps proxies from idle-timeout killing it.
 export async function GET(req: Request) {
-  const token = new URL(req.url).searchParams.get("token") || "";
-  if (!token) return new Response("Unauthorized", { status: 401 });
-  let payload;
+  const ticket = new URL(req.url).searchParams.get("ticket") || "";
+  if (!ticket) return new Response("Unauthorized", { status: 401 });
+  let payload: { sub: string };
   try {
-    payload = await verifyToken(token);
+    payload = await verifySseTicket(ticket);
   } catch {
     return new Response("Unauthorized", { status: 401 });
   }
-  if (!payload.sub) return new Response("Unauthorized", { status: 401 });
 
   logger.info("sse.connect", { uid: payload.sub });
 
